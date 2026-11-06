@@ -12,7 +12,7 @@ use RecursiveDirectoryIterator;
  * 应用驱动
  *
  * @author Mon <98558837@qq.om>
- * @version 1.1.4
+ * @version 1.1.8
  */
 class App
 {
@@ -21,7 +21,7 @@ class App
      * 
      * @var string
      */
-    const VERSION = '1.1.5';
+    const VERSION = '1.1.8';
 
     /**
      * 对象单例
@@ -146,11 +146,12 @@ class App
     /**
      * 执行指令
      *
-     * @return void
+     * @param boolean $exit  是否结束应用
+     * @return integer
      */
-    public function run()
+    public function run(bool $exit = true)
     {
-        return $this->console->run();
+        return $this->console->run($exit);
     }
 
     /**

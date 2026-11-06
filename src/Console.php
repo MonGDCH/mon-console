@@ -9,7 +9,6 @@ use Throwable;
 use mon\console\Input;
 use mon\console\Output;
 use mon\console\libs\Util;
-use mon\console\libs\Style;
 use InvalidArgumentException;
 use mon\console\exception\ConsoleException;
 
@@ -145,34 +144,34 @@ TITLE;
 	 * 执行应用
 	 *
 	 * @param boolean $exit	是否结束应用
-	 * @return void
+	 * @return integer 未结束应用时返回指令的状态码
 	 */
 	public function run(bool $exit = true)
 	{
-		if (!$this->command) {
-			return $this->showHelp();
-		} elseif ($this->command == 'help' || $this->command == '-h') {
-			return $this->showHelp();
+		if (!$this->command || in_array($this->command, ['help', '-h', 'h', '--help'], true)) {
+			return $this->showHelp($exit);
 		}
 
 		// 执行指令
 		$status = 0;
 		try {
 			if (isset($this->commands[$this->command])) {
-				$status = $this->hanedle((string) $this->command, $this->commands[$this->command]);
+				$status = $this->handle((string) $this->command, $this->commands[$this->command]);
 			} else {
-				return $this->showError("The command [{$this->command}] not exists!");
+				return $this->showError("The command [{$this->command}] not exists!", 1, $exit);
 			}
 		} catch (Throwable $e) {
-			$status = $e->getCode() !== 0 ? $e->getCode() : 0;
+			$status = $e->getCode() !== 0 ? (int) $e->getCode() : 1;
 			$error = sprintf("Exception(%d): %s\nFile: %s(Line %d)\nTrace:\n%s\n", $e->getCode(), $e->getMessage(), $e->getFile(), $e->getLine(), $e->getTraceAsString());
 
-			return $this->showError($error, $status);
+			return $this->showError($error, $status, $exit);
 		}
 
 		if ($exit) {
 			exit((int) $status);
 		}
+
+		return (int) $status;
 	}
 
 	/**
@@ -183,7 +182,7 @@ TITLE;
 	 * @throws ConsoleException
 	 * @return mixed
 	 */
-	public function hanedle(string $command, $handler)
+	public function handle(string $command, $handler)
 	{
 		if ($handler instanceof Closure) {
 			// 匿名函数
@@ -194,6 +193,19 @@ TITLE;
 		}
 
 		throw new ConsoleException('The execute method is not found in the command: ' . $command);
+	}
+
+	/**
+	 * 执行指令（旧方法名，兼容保留）
+	 *
+	 * @deprecated 使用 handle()
+	 * @param string $command	指令名
+	 * @param Closure|string $handler	指令回调
+	 * @return mixed
+	 */
+	public function hanedle(string $command, $handler)
+	{
+		return $this->handle($command, $handler);
 	}
 
 	/**
@@ -208,7 +220,7 @@ TITLE;
 	{
 		$parse = $this->parseOption($option);
 
-		return $this->recordMessgae($command, $parse['group'], $parse['desc'], $parse['alias'])->recordHandle($command, $handle, $parse['alias']);
+		return $this->recordMessage($command, $parse['group'], $parse['desc'], $parse['alias'])->recordHandle($command, $handle, $parse['alias']);
 	}
 
 	/**
@@ -219,12 +231,12 @@ TITLE;
 	 * @param string $alias		指令别名
 	 * @return Console
 	 */
-	protected function recordHandle(string $command, mixed $handle, string $alias = ''): Console
+	protected function recordHandle(string $command, $handle, string $alias = ''): Console
 	{
 		$this->commands[$command] = $handle;
 		if ($alias) {
-			$alias = '-' . $alias;
 			$this->commands[$alias] = $handle;
+			$this->commands['-' . $alias] = $handle;
 		}
 
 		return $this;
@@ -238,7 +250,7 @@ TITLE;
 	 * @param string $alias		指令别名
 	 * @return Console
 	 */
-	protected function recordMessgae(string $command, string $group, string $desc = '', string $alias = ''): Console
+	protected function recordMessage(string $command, string $group, string $desc = '', string $alias = ''): Console
 	{
 		$this->messages[$command] = [
 			'desc'	=> $desc,
@@ -277,9 +289,10 @@ TITLE;
 	/**
 	 * 显示帮助
 	 *
-	 * @return void
+	 * @param boolean $exit	是否结束应用
+	 * @return integer
 	 */
-	public function showHelp()
+	public function showHelp(bool $exit = true)
 	{
 		$this->title && $this->output->write("\n" . $this->title);
 		$this->output->write(Util::wrapTag('Usage:', 'yellow'), true);
@@ -316,21 +329,27 @@ TITLE;
 			$string .= $groupStr . PHP_EOL;
 		}
 
-		return $this->output->write($string, true, true);
+		return $this->output->write($string, true, $exit);
 	}
 
 	/**
 	 * 显示错误信息
 	 *
 	 * @param string $error	错误信息
-	 * @param integer $ststus 结束状态值
-	 * @return void
+	 * @param integer $status	结束状态值
+	 * @param boolean $exit	是否结束应用
+	 * @return integer
 	 */
-	public function showError(string $error = '', int $ststus = 0)
+	public function showError(string $error = '', int $status = 0, bool $exit = true)
 	{
 		if ($error) {
-			$this->output->write(Style::color("<red>[ERROR]</red>: {$error}"));
+			$this->output->error("[ERROR]: {$error}");
 		}
-		exit($ststus);
+
+		if ($exit) {
+			exit($status);
+		}
+
+		return $status;
 	}
 }

@@ -24,27 +24,85 @@ class Password
      */
     public static function interaction(string $tips = 'Enter Password:'): string
     {
-        // windows通过vb脚本获取输入的密码
+        // Windows 下优先使用 PowerShell 安全字符串，输入内容不回显
         if (Util::isWindows()) {
-            $prompt = '';
-            $vbScript = self::getTempDir() . '/hidden_prompt_input.vbs';
-            file_put_contents($vbScript, 'wscript.echo(InputBox("' . $prompt . '", "", "Enter your password"))');
-            $command = 'cscript //nologo ' . escapeshellarg($vbScript);
-            $password = rtrim(shell_exec($command));
-            unlink($vbScript);
-
-            return $password;
+            return self::windowsInteraction($tips);
         }
 
-        // liunx通过bash脚本获取输入的密码
+        // linux通过bash脚本获取输入的密码
         if (Util::bashIsAvailable()) {
-            $command = sprintf('bash -c "read -p \'%s\' -s user_input && echo $user_input"', $tips);
-            $password = Util::execute($command);
+            $script = sprintf('read -p %s -s user_input && printf %%s "$user_input"', escapeshellarg($tips));
+            $password = Util::execute('bash -c ' . escapeshellarg($script));
             echo "\n";
+
             return $password;
         }
 
         throw new ConsoleException('Can not invoke bash shell env');
+    }
+
+    /**
+     * Windows 密码输入
+     *
+     * @param string $tips  提示信息
+     * @throws ConsoleException
+     * @return string
+     */
+    protected static function windowsInteraction(string $tips): string
+    {
+        // 非交互式输入（管道、重定向）无需隐藏回显，直接读取即可
+        if (!defined('STDIN')) {
+            return '';
+        }
+
+        if (!@stream_isatty(STDIN)) {
+            $line = fgets(STDIN);
+
+            return $line === false ? '' : trim($line);
+        }
+
+        if (self::powershellIsAvailable()) {
+            fwrite(STDOUT, $tips);
+
+            $script = '$s = Read-Host -AsSecureString; $b = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)';
+
+            return Util::execute('powershell -NoProfile -Command ' . escapeshellarg($script));
+        }
+
+        // 无 PowerShell 时回退到 VBS 弹窗（输入内容明文可见）
+        $vbScript = self::getTempDir() . DIRECTORY_SEPARATOR . uniqid('mon_password_', true) . '.vbs';
+        $content = 'WScript.Echo InputBox("' . str_replace(['"', "\r", "\n"], ['""', ' ', ' '], $tips) . '", "Password", "")';
+        if (false === @file_put_contents($vbScript, $content)) {
+            throw new ConsoleException('Can not create password prompt script');
+        }
+
+        try {
+            return Util::execute('cscript //nologo ' . escapeshellarg($vbScript));
+        } finally {
+            @unlink($vbScript);
+        }
+    }
+
+    /**
+     * PowerShell 是否可用
+     *
+     * @return boolean
+     */
+    protected static function powershellIsAvailable(): bool
+    {
+        static $available = null;
+        if ($available !== null) {
+            return $available;
+        }
+
+        if (!function_exists('exec')) {
+            return $available = false;
+        }
+
+        $output = [];
+        exec('where powershell 2>NUL', $output, $code);
+
+        return $available = $code === 0;
     }
 
     /**

@@ -84,28 +84,29 @@ class Table
         // 解析表格数据
         foreach ($data as $row) {
             if ($rowIndex === 0) {
-                $head = $tableHead ?: array_keys($row);
-                $info['columnCount'] = count($row);
+                $head = array_values($tableHead ?: array_keys($row));
                 foreach ($head as $index => $name) {
                     if (is_string($name)) {
                         $hasHead = true;
                     }
 
-                    $info['columnMaxWidth'][$index] = mb_strlen($name, 'UTF-8');
+                    $info['columnMaxWidth'][$index] = self::strWidth(self::cellToString($name));
                 }
             }
 
             $colIndex = 0;
 
             foreach ((array) $row as $value) {
+                $value = self::cellToString($value);
+
                 if (isset($info['columnMaxWidth'][$colIndex])) {
-                    $colWidth = mb_strlen($value, 'UTF-8');
+                    $colWidth = self::strWidth($value);
 
                     if ($colWidth > $info['columnMaxWidth'][$colIndex]) {
                         $info['columnMaxWidth'][$colIndex] = $colWidth;
                     }
                 } else {
-                    $info['columnMaxWidth'][$colIndex] = mb_strlen($value, 'UTF-8');
+                    $info['columnMaxWidth'][$colIndex] = self::strWidth($value);
                 }
 
                 $colIndex++;
@@ -114,16 +115,17 @@ class Table
             $rowIndex++;
         }
 
+        $info['columnCount'] = count($info['columnMaxWidth']);
         $tableWidth = $info['tableWidth'] = array_sum($info['columnMaxWidth']);
         $columnCount = $info['columnCount'];
 
         if ($title) {
             $tStyle = $opts['titleStyle'] ?: 'bold';
             $title = ucwords(trim($title));
-            $titleLength = mb_strlen($title, 'UTF-8');
+            $titleLength = self::strWidth($title);
             $len = ceil($tableWidth / 2) - ceil($titleLength / 2) + ($columnCount * 2);
-            $indentSpace = str_pad(' ', (int)$len, ' ');
-            $buf->write("  {$indentSpace}<$tStyle>{$title}</$tStyle>\n");
+            $indentSpace = str_repeat(' ', max((int) $len, 0));
+            $buf->write("{$leftIndent}{$indentSpace}<$tStyle>{$title}</$tStyle>\n");
         }
 
         $border = $leftIndent . str_pad($rowBorderChar, $tableWidth + ($columnCount * 3) + 2, $rowBorderChar);
@@ -137,9 +139,9 @@ class Table
         if ($hasHead) {
             $headStr = "{$leftIndent}{$colBorderChar} ";
 
-            foreach ($head as $index => $name) {
-                $colMaxWidth = $info['columnMaxWidth'][$index];
-                $name = str_pad($name, $colMaxWidth, ' ');
+            for ($colIndex = 0; $colIndex < $columnCount; $colIndex++) {
+                $colMaxWidth = $info['columnMaxWidth'][$colIndex];
+                $name = self::padRight(self::cellToString($head[$colIndex] ?? ''), $colMaxWidth);
                 $name = Util::wrapTag($name, $opts['headStyle']);
                 $headStr .= " {$name} {$colBorderChar}";
             }
@@ -152,22 +154,18 @@ class Table
             }
         }
 
-        $rowIndex = 0;
-
         foreach ($data as $row) {
-            $colIndex = 0;
-            $rowStr = "  $colBorderChar ";
+            $rowStr = "{$leftIndent}{$colBorderChar} ";
+            $values = array_values((array) $row);
 
-            foreach ((array) $row as $value) {
+            for ($colIndex = 0; $colIndex < $columnCount; $colIndex++) {
                 $colMaxWidth = $info['columnMaxWidth'][$colIndex];
-                $value = str_pad($value, $colMaxWidth, ' ');
+                $value = self::padRight(self::cellToString($values[$colIndex] ?? ''), $colMaxWidth);
                 $value = Util::wrapTag($value, $opts['bodyStyle']);
                 $rowStr .= " {$value} {$colBorderChar}";
-                $colIndex++;
             }
 
             $buf->write($rowStr . "\n");
-            $rowIndex++;
         }
 
         if ($showBorder) {
@@ -176,5 +174,57 @@ class Table
 
         Show::write($buf);
         return 0;
+    }
+
+    /**
+     * 字符串显示宽度（中文、全角字符按 2 计）
+     *
+     * @param string $string
+     * @return integer
+     */
+    private static function strWidth(string $string): int
+    {
+        return mb_strwidth($string, 'UTF-8');
+    }
+
+    /**
+     * 按显示宽度右填充空格
+     *
+     * @param string $string
+     * @param integer $width
+     * @return string
+     */
+    private static function padRight(string $string, int $width): string
+    {
+        $length = self::strWidth($string);
+
+        return $length >= $width ? $string : $string . str_repeat(' ', $width - $length);
+    }
+
+    /**
+     * 单元格内容转字符串
+     *
+     * @param mixed $value  单元格值
+     * @return string
+     */
+    private static function cellToString($value): string
+    {
+        if (is_bool($value)) {
+            return $value ? '(true)' : '(false)';
+        }
+
+        if (is_null($value) || is_scalar($value)) {
+            return (string) $value;
+        }
+
+        if (is_array($value)) {
+            return (string) json_encode($value, JSON_UNESCAPED_UNICODE);
+        }
+
+        if (is_object($value) && method_exists($value, '__toString')) {
+            return (string) $value;
+        }
+
+        return gettype($value);
     }
 }

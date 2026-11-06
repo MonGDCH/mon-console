@@ -7,6 +7,8 @@ namespace mon\console;
 use STDERR;
 use mon\console\libs\Show;
 use mon\console\libs\Table;
+use mon\console\libs\Style;
+use mon\console\libs\Util;
 use mon\console\libs\Spinner;
 
 /**
@@ -19,10 +21,14 @@ class Output
 {
     // 颜色常量
     const RESET = "\033[0m";
-    const ERRPR = "\033[31m";
+    const ERROR = "\033[31m";
     const SUCCESS = "\033[32m";
-    const WARING = "\033[33m";
+    const WARNING = "\033[33m";
     const INFO = "\033[34m";
+    /** @deprecated 使用 ERROR */
+    const ERRPR = self::ERROR;
+    /** @deprecated 使用 WARNING */
+    const WARING = self::WARNING;
 
     /**
      * 单例实体
@@ -77,12 +83,11 @@ class Output
      * @param  boolean $flush 是否刷新
      * @param  boolean $nl    是否换行
      * @param  boolean $quit  是否退出
-     * @param  array   $opts  其他参数
      * @return void
      */
-    public function stopBuffer(bool $flush = true, bool $nl = false, bool $quit = false, array $opts = [])
+    public function stopBuffer(bool $flush = true, bool $nl = false, bool $quit = false)
     {
-        Show::stopBuffer($flush, $nl, $quit, $opts);
+        Show::stopBuffer($flush, $nl, $quit);
     }
 
     /**
@@ -90,12 +95,11 @@ class Output
      *
      * @param  boolean $nl   是否换行
      * @param  boolean $quit 是否退出
-     * @param  array   $opts 其他参数
      * @return void
      */
-    public function flush(bool $nl = false, bool $quit = false, array $opts = [])
+    public function flush(bool $nl = false, bool $quit = false)
     {
-        $this->stopBuffer(true, $nl, $quit, $opts);
+        $this->stopBuffer(true, $nl, $quit);
     }
 
     /**
@@ -107,7 +111,7 @@ class Output
      */
     public function error(string $text = '', bool $nl = true): int
     {
-        fwrite($this->errorStream, self::ERRPR . $text . self::RESET . ($nl ? "\n" : null));
+        fwrite($this->errorStream, Style::color($text, 'red') . ($nl ? "\n" : ''));
 
         return 0;
     }
@@ -175,7 +179,12 @@ class Output
      */
     public function table(array $data, string $title = 'Data Table', array $columns = []): int
     {
-        return Table::create($data, $title, ['columns' => $columns]);
+        $status = Table::create($data, $title, ['columns' => $columns]);
+        if ($status === -404) {
+            return $this->write(Util::wrapTag('No data to display.', 'comment'));
+        }
+
+        return $status;
     }
 
     /**
@@ -217,9 +226,20 @@ class Output
      *
      * @return void
      */
-    public function spinBegiin(): void
+    public function spinBegin(): void
     {
         Spinner::instance()->begin();
+    }
+
+    /**
+     * 开始渲染loading（旧方法名，兼容保留）
+     *
+     * @deprecated 使用 spinBegin()
+     * @return void
+     */
+    public function spinBegiin(): void
+    {
+        $this->spinBegin();
     }
 
     /**

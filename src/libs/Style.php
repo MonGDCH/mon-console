@@ -184,16 +184,31 @@ class Style
      */
     public static function supportColor(): bool
     {
-        return true;
+        static $support = null;
+        if ($support !== null) {
+            return $support;
+        }
+
+        // NO_COLOR 规范：存在且非空即禁用颜色
+        $noColor = getenv('NO_COLOR');
+        if ($noColor !== false && $noColor !== '') {
+            return $support = false;
+        }
+
+        if (!defined('STDOUT')) {
+            return $support = false;
+        }
 
         if (DIRECTORY_SEPARATOR === '\\') {
-            return '10.0.10586' === PHP_WINDOWS_VERSION_MAJOR . '.' . PHP_WINDOWS_VERSION_MINOR . '.' . PHP_WINDOWS_VERSION_BUILD || false !== getenv('ANSICON') || 'ON' === getenv('ConEmuANSI') || 'xterm' === getenv('TERM');
-        }
-        if (!defined('STDOUT')) {
-            return false;
+            // Windows 下尝试开启并检测 VT100 支持
+            if (function_exists('sapi_windows_vt100_support') && @sapi_windows_vt100_support(STDOUT, true)) {
+                return $support = true;
+            }
+
+            return $support = false !== getenv('ANSICON') || 'ON' === getenv('ConEmuANSI') || 'xterm' === getenv('TERM');
         }
 
-        return self::isInteractive(STDOUT);
+        return $support = self::isInteractive(STDOUT);
     }
 
     /**

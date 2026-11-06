@@ -120,12 +120,13 @@ class Show
     public static function splitLine(string $title = '', string $char = '-', int $width = 0): int
     {
         if ($width <= 0) {
-            list($width,) = Util::getScreenSize();
-            $width -= 2;
+            $size = Util::getScreenSize();
+            $width = $size ? (int) $size[0] : 80;
+            $width = $width > 2 ? $width - 2 : 80;
         }
 
         if (!$title) {
-            return self::write(str_repeat($char, $width));
+            return self::write(str_repeat($char, max($width, 0)));
         }
 
         $strLen = ceil(($width - Util::strLen($title) - 2) / 2);

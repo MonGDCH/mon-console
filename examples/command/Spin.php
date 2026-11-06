@@ -21,7 +21,7 @@ class Spin extends Command
 	public function execute($input, Output $output)
 	{
 		$output->block('Spinning...');
-		$output->spinBegiin();
+		$output->spinBegin();
 
 		for ($i = 0; $i < 100; $i++) {
 			if ($i % 10 == 0) {

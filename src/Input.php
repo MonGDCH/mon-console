@@ -139,7 +139,8 @@ class Input
 			fwrite(STDOUT, $question . ($nl ? "\n" : ''));
 		}
 
-		return trim(fgets(STDIN));
+		$line = fgets(STDIN);
+		return $line === false ? '' : trim($line);
 	}
 
 	/**

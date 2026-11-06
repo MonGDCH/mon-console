@@ -30,6 +30,8 @@ final class Parse
         $isCommand = true;
         $command = null;
         while (null !== $token = array_shift($data)) {
+            $token = (string) $token;
+
             // 第一个标签为指令
             if ($isCommand) {
                 $command = $token;
@@ -37,32 +39,61 @@ final class Parse
                 continue;
             }
 
+            // -- 之后的内容全部作为参数
+            if ($token === '--') {
+                foreach ($data as $value) {
+                    if (strpos((string) $value, ':') !== false) {
+                        list($name, $val) = explode(':', (string) $value, 2);
+                        $args[$name] = self::parseBool($val);
+                    } else {
+                        $args[] = $value;
+                    }
+                }
+                break;
+            }
+
+            // 忽略空参数与单独的分隔符
+            if ($token === '' || $token === '-') {
+                continue;
+            }
+
             // 处理options
-            if ($token[0] == '-') {
-                $isLong = false;
-                $option = substr($token, 1);
+            if ($token[0] === '-') {
+                $isLong = isset($token[1]) && $token[1] === '-';
+                $option = substr($token, $isLong ? 2 : 1);
                 $value = 'true';
 
-                // 长标签处理
-                if ($option[0] === '-') {
-                    // 处理长option, --option
-                    $isLong = true;
-                    $option = substr($option, 1);
+                if ($option === '') {
+                    continue;
+                }
 
-                    // 判断是否存在option值定义, --option:123
-                    if (strpos($option, ':') !== false) {
+                // 长标签处理
+                if ($isLong) {
+                    // --option=value 或 --option:value
+                    if (strpos($option, '=') !== false) {
+                        list($option, $value) = explode('=', $option, 2);
+                    } elseif (strpos($option, ':') !== false) {
                         list($option, $value) = explode(':', $option, 2);
+                    }
+
+                    if ($option !== '') {
+                        $long_opts[$option] = self::parseBool($value);
                     }
                 }
                 // 短标签处理
-                elseif (strlen($option) > 2 && $option[1] === ':') {
+                elseif (strpos($option, ':') !== false) {
+                    // -o:value
                     list($option, $value) = explode(':', $option, 2);
-                }
-                // 保存标签
-                if ($isLong) {
-                    $long_opts[$option] = self::parseBool($value);
+                    if ($option !== '') {
+                        $short_opts[$option] = self::parseBool($value);
+                    }
+                } elseif (strlen($option) > 1) {
+                    // -abc 拆分为 a、b、c 三个短标签
+                    foreach (str_split($option) as $char) {
+                        $short_opts[$char] = true;
+                    }
                 } else {
-                    $short_opts[$option] = self::parseBool($value);
+                    $short_opts[$option] = true;
                 }
             } else {
                 // 处理参数

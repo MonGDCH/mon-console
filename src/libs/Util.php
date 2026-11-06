@@ -66,11 +66,17 @@ class Util
             $output = [];
             exec('mode con', $output);
 
-            if (isset($output[1]) && strpos($output[1], 'CON') !== false) {
-                return ($size = [
-                    (int) preg_replace('~\D~', '', $output[3]),
-                    (int) preg_replace('~\D~', '', $output[4])
-                ]);
+            $width = $height = 0;
+            foreach ($output as $line) {
+                if (!$width && preg_match('/Columns:\s*(\d+)/i', $line, $matches)) {
+                    $width = (int) $matches[1];
+                } elseif (!$height && preg_match('/Lines:\s*(\d+)/i', $line, $matches)) {
+                    $height = (int) $matches[1];
+                }
+            }
+
+            if ($width > 0 && $height > 0) {
+                return ($size = [$width, $height]);
             }
         }
 
@@ -101,11 +107,11 @@ class Util
      */
     public static function wrapTag(string $string, string $tag): string
     {
-        if (!$string) {
+        if ($string === '') {
             return '';
         }
 
-        if (!$tag) {
+        if ($tag === '') {
             return $string;
         }
 
@@ -144,7 +150,7 @@ class Util
 
         foreach ($data as $key => $value) {
             if (!$expectInt || !is_numeric($key)) {
-                $width = mb_strlen((string)$key, 'UTF-8');
+                $width = self::strLen((string) $key);
                 $keyMaxWidth = $width > $keyMaxWidth ? $width : $keyMaxWidth;
             }
         }
@@ -198,7 +204,8 @@ class Util
             }
 
             if ($hasKey && $opts['keyMaxWidth']) {
-                $key = str_pad($key, $opts['keyMaxWidth'], ' ');
+                $key = (string) $key;
+                $key .= str_repeat(' ', max((int) $opts['keyMaxWidth'] - self::strLen($key), 0));
                 $text .= self::wrapTag($key, $keyStyle) . $opts['sepChar'];
             }
 
