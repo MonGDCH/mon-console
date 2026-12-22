@@ -83,6 +83,8 @@ class Table
 
         // 解析表格数据
         foreach ($data as $row) {
+            $row = (array) $row;
+
             if ($rowIndex === 0) {
                 $head = array_values($tableHead ?: array_keys($row));
                 foreach ($head as $index => $name) {
@@ -90,23 +92,24 @@ class Table
                         $hasHead = true;
                     }
 
-                    $info['columnMaxWidth'][$index] = self::strWidth(self::cellToString($name));
+                    $info['columnMaxWidth'][$index] = self::visibleWidth(self::cellToString($name));
                 }
             }
 
             $colIndex = 0;
 
-            foreach ((array) $row as $value) {
+            // 按表头顺序取值，避免关联数组行键顺序不同导致数据错位
+            foreach (self::rowValues($row, $head) as $value) {
                 $value = self::cellToString($value);
 
                 if (isset($info['columnMaxWidth'][$colIndex])) {
-                    $colWidth = self::strWidth($value);
+                    $colWidth = self::visibleWidth($value);
 
                     if ($colWidth > $info['columnMaxWidth'][$colIndex]) {
                         $info['columnMaxWidth'][$colIndex] = $colWidth;
                     }
                 } else {
-                    $info['columnMaxWidth'][$colIndex] = self::strWidth($value);
+                    $info['columnMaxWidth'][$colIndex] = self::visibleWidth($value);
                 }
 
                 $colIndex++;
@@ -156,7 +159,7 @@ class Table
 
         foreach ($data as $row) {
             $rowStr = "{$leftIndent}{$colBorderChar} ";
-            $values = array_values((array) $row);
+            $values = self::rowValues((array) $row, $head);
 
             for ($colIndex = 0; $colIndex < $columnCount; $colIndex++) {
                 $colMaxWidth = $info['columnMaxWidth'][$colIndex];
@@ -177,6 +180,35 @@ class Table
     }
 
     /**
+     * 按表头顺序提取一行的数据
+     *
+     * 关联数组行按键取值，保证列顺序与表头一致；索引数组行按位置取值
+     *
+     * @param array $row  行数据
+     * @param array $head 表头
+     * @return array
+     */
+    private static function rowValues(array $row, array $head): array
+    {
+        $keys = array_keys($row);
+        $isList = $keys === ($row ? range(0, count($row) - 1) : []);
+        $values = array_values($row);
+        $result = [];
+
+        foreach ($head as $index => $key) {
+            if (array_key_exists($key, $row)) {
+                $result[$index] = $row[$key];
+            } elseif ($isList) {
+                $result[$index] = $values[$index] ?? '';
+            } else {
+                $result[$index] = '';
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * 字符串显示宽度（中文、全角字符按 2 计）
      *
      * @param string $string
@@ -188,6 +220,17 @@ class Table
     }
 
     /**
+     * 字符串可视宽度（忽略颜色标签）
+     *
+     * @param string $string
+     * @return integer
+     */
+    private static function visibleWidth(string $string): int
+    {
+        return self::strWidth(strip_tags($string));
+    }
+
+    /**
      * 按显示宽度右填充空格
      *
      * @param string $string
@@ -196,7 +239,7 @@ class Table
      */
     private static function padRight(string $string, int $width): string
     {
-        $length = self::strWidth($string);
+        $length = self::visibleWidth($string);
 
         return $length >= $width ? $string : $string . str_repeat(' ', $width - $length);
     }

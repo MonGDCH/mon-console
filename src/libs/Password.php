@@ -32,10 +32,11 @@ class Password
         // linux通过bash脚本获取输入的密码
         if (Util::bashIsAvailable()) {
             $script = sprintf('read -p %s -s user_input && printf %%s "$user_input"', escapeshellarg($tips));
-            $password = Util::execute('bash -c ' . escapeshellarg($script));
+            // 不去除首尾空白，保留密码中的空格
+            $password = Util::execute('bash -c ' . escapeshellarg($script), '', false);
             echo "\n";
 
-            return $password;
+            return rtrim($password, "\r\n");
         }
 
         throw new ConsoleException('Can not invoke bash shell env');
@@ -66,7 +67,8 @@ class Password
 
             $script = '$s = Read-Host -AsSecureString; $b = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)';
 
-            return Util::execute('powershell -NoProfile -Command ' . escapeshellarg($script));
+            // 不去除首尾空白，保留密码中的空格，仅去掉输出行结束符
+            return rtrim(Util::execute('powershell -NoProfile -Command ' . escapeshellarg($script), '', false), "\r\n");
         }
 
         // 无 PowerShell 时回退到 VBS 弹窗（输入内容明文可见）

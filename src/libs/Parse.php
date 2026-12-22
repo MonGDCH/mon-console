@@ -42,12 +42,7 @@ final class Parse
             // -- 之后的内容全部作为参数
             if ($token === '--') {
                 foreach ($data as $value) {
-                    if (strpos((string) $value, ':') !== false) {
-                        list($name, $val) = explode(':', (string) $value, 2);
-                        $args[$name] = self::parseBool($val);
-                    } else {
-                        $args[] = $value;
-                    }
+                    $args[] = $value;
                 }
                 break;
             }
@@ -96,8 +91,8 @@ final class Parse
                     $short_opts[$option] = true;
                 }
             } else {
-                // 处理参数
-                if (strpos($token, ':') !== false) {
+                // 处理参数，仅合法标识符才按 name:value 解析，避免 URL、路径被误判
+                if (self::isNamedArgument($token)) {
                     list($name, $value) = explode(':', $token, 2);
                     $args[$name] = self::parseBool($value);
                 } else {
@@ -107,6 +102,40 @@ final class Parse
         }
 
         return [$command, $args, $short_opts, $long_opts];
+    }
+
+    /**
+     * 判断参数是否为 name:value 形式的命名参数
+     *
+     * 排除 http://host、C:\path、C:/path 等 URL 与路径形态，避免位置参数被错误拆分
+     *
+     * @param string $token 参数
+     * @return boolean
+     */
+    public static function isNamedArgument(string $token): bool
+    {
+        if (strpos($token, ':') === false) {
+            return false;
+        }
+
+        list($name, $value) = explode(':', $token, 2);
+
+        // 参数名必须是合法标识符
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_.-]*$/', $name)) {
+            return false;
+        }
+
+        // URL 协议：http://host
+        if (substr($value, 0, 2) === '//') {
+            return false;
+        }
+
+        // 单字母盘符路径：C:\path、C:/path
+        if (strlen($name) === 1 && $value !== '' && ($value[0] === '/' || $value[0] === '\\')) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

@@ -111,7 +111,14 @@ class Output
      */
     public function error(string $text = '', bool $nl = true): int
     {
-        fwrite($this->errorStream, Style::color($text, 'red') . ($nl ? "\n" : ''));
+        // 与 write() 保持一致：含颜色标签时渲染标签，否则整段染红
+        if (preg_match(Style::COLOR_TAG, $text)) {
+            $text = Style::renderColor($text);
+        } else {
+            $text = Style::color($text, 'red');
+        }
+
+        fwrite($this->errorStream, $text . ($nl ? "\n" : ''));
 
         return 0;
     }

@@ -244,40 +244,51 @@ class Util
      *
      * @param string $command   指令
      * @param string $cwd       指令路径
+     * @param boolean $trim     是否去除输出首尾空白（密码等场景应传 false）
      * @return string
      */
-    public static function execute(string $command, string $cwd = ''): string
+    public static function execute(string $command, string $cwd = '', bool $trim = true): string
     {
         $return_var = 1;
+        $origin = null;
 
         if ($cwd) {
-            // 切换目录
+            // 记录原目录，执行结束后还原，避免污染进程工作目录
+            $origin = getcwd();
             chdir($cwd);
         }
 
-        if (function_exists('system')) {
-            ob_start();
-            system($command, $return_var);
-            $output = ob_get_contents();
-            ob_end_clean();
-        } elseif (function_exists('passthru')) {
-            ob_start();
-            passthru($command, $return_var);
-            $output = ob_get_contents();
-            ob_end_clean();
-        } else {
-            if (function_exists('exec')) {
-                exec($command, $output, $return_var);
-                $output = implode("\n", $output);
+        try {
+            if (function_exists('system')) {
+                ob_start();
+                system($command, $return_var);
+                $output = (string) ob_get_contents();
+                ob_end_clean();
+            } elseif (function_exists('passthru')) {
+                ob_start();
+                passthru($command, $return_var);
+                $output = (string) ob_get_contents();
+                ob_end_clean();
             } else {
-                if (function_exists('shell_exec')) {
-                    $output = shell_exec($command);
+                if (function_exists('exec')) {
+                    $output = [];
+                    exec($command, $output, $return_var);
+                    $output = implode("\n", $output);
                 } else {
-                    $output = 'Command execution not possible on this system';
-                    $return_var = 0;
+                    if (function_exists('shell_exec')) {
+                        $output = (string) shell_exec($command);
+                    } else {
+                        $output = 'Command execution not possible on this system';
+                        $return_var = 0;
+                    }
                 }
             }
+
+            return $trim ? trim($output) : $output;
+        } finally {
+            if ($origin !== null && $origin !== false) {
+                @chdir($origin);
+            }
         }
-        return trim($output);
     }
 }

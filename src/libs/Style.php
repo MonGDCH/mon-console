@@ -66,8 +66,10 @@ class Style
 
     /**
      * 正则规则
+     *
+     * 标签名允许小写字母、数字、下划线与 ; =，以支持 light_red、dark_gray 等样式
      */
-    const COLOR_TAG = '/<([a-z=;]+)>(.*?)<\\/\\1>/s';
+    const COLOR_TAG = '/<([a-z0-9_=;]+)>(.*?)<\\/\\1>/s';
 
     /**
      * 样式
@@ -169,12 +171,20 @@ class Style
     /**
      * 清除染色
      *
+     * 仅移除 ANSI 转义与已知的颜色标签，避免 strip_tags 误删内容中形似标签的文本（如 <T>）
+     *
      * @param string $text
      * @return string
      */
     public static function clearColor(string $text): string
     {
-        return preg_replace('/\\033\\[(?:\\d;?)+m/', '', strip_tags($text));
+        $text = preg_replace('/\\033\\[(?:\\d;?)+m/', '', $text);
+
+        $tags = implode('|', array_map(function (string $tag): string {
+            return preg_quote($tag, '/');
+        }, array_keys(self::STYLES)));
+
+        return preg_replace('/<\\/?(?:' . $tags . ')>/', '', $text);
     }
 
     /**

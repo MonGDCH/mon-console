@@ -159,6 +159,8 @@ class Show
             'keyMinWidth' => 8,
             'titleStyle' => 'comment',
             'lastNewline' => true,
+            // 展示层不修改原始数据的大小写
+            'ucFirst' => false,
         ], $opts);
 
         if ($title) {

@@ -148,6 +148,9 @@ TITLE;
 	 */
 	public function run(bool $exit = true)
 	{
+		// 执行时重新读取指令，支持运行前通过 Input::setCommand() 变更指令
+		$this->command = $this->input->getCommand();
+
 		if (!$this->command || in_array($this->command, ['help', '-h', 'h', '--help'], true)) {
 			return $this->showHelp($exit);
 		}
@@ -219,8 +222,32 @@ TITLE;
 	public function addCommand(string $command, $handle, $option = []): Console
 	{
 		$parse = $this->parseOption($option);
+		$this->assertCommandAvailable($command, $parse['alias']);
 
 		return $this->recordMessage($command, $parse['group'], $parse['desc'], $parse['alias'])->recordHandle($command, $handle, $parse['alias']);
+	}
+
+	/**
+	 * 校验指令名与别名是否已被占用
+	 *
+	 * @param string $command	指令名
+	 * @param string $alias		指令别名
+	 * @throws ConsoleException
+	 * @return void
+	 */
+	protected function assertCommandAvailable(string $command, string $alias = ''): void
+	{
+		$names = [$command];
+		if ($alias !== '') {
+			$names[] = $alias;
+			$names[] = '-' . $alias;
+		}
+
+		foreach ($names as $name) {
+			if (isset($this->commands[$name])) {
+				throw new ConsoleException("The command [{$name}] already exists.");
+			}
+		}
 	}
 
 	/**

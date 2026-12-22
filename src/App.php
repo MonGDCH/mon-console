@@ -138,8 +138,10 @@ class App
      */
     public function add(string $command, $handle, $option = []): App
     {
-        $this->commands[] = $command;
+        // 先注册到控制台，冲突时会抛出异常，不污染指令列表
         $this->console->addCommand($command, $handle, $option);
+        $this->commands[] = $command;
+
         return $this;
     }
 
