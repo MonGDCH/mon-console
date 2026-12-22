@@ -224,6 +224,7 @@ class Style
     /**
      * 是否是交互式终端。
      *
+     * @param int $fileDescriptor 文件描述符
      * @return boolean
      */
     public static function isInteractive($fileDescriptor): bool

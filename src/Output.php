@@ -181,7 +181,7 @@ class Output
      *
      * @param  array  $data  二维数组
      * @param  string $title 表标题
-     * @param  array  $opts  表列名称
+     * @param  array  $columns 表列名称
      * @return integer
      */
     public function table(array $data, string $title = 'Data Table', array $columns = []): int
